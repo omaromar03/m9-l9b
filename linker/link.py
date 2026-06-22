@@ -30,16 +30,35 @@ def link(
     Iterate in document order so that doc_resolved grows monotonically and
     the co-occurrence signal builds up as the document is walked.
     """
-    # TODO:
-    # 1. Initialize results = [] and doc_resolved = [].
-    # 2. For each (start, end, surface, ner_label) in ner_spans (in order):
-    #      a. Call candidates(driver, surface).
-    #      b. Call disambiguate(driver, candidates_list, ner_label, doc_resolved).
-    #      c. Construct a LinkResult (predicted_node_id/predicted_type_label
-    #         from the chosen candidate dict, or None on NIL).
-    #      d. Append it to results AND to doc_resolved.
-    # 3. Return results.
-    raise NotImplementedError(
-        "link() is not yet implemented — orchestrate candidates -> disambiguate "
-        "per the Lab guide."
-    )
+    results: list[LinkResult] = []
+    doc_resolved: list[LinkResult] = []
+
+    for (start, end, surface, ner_label) in ner_spans:
+      cands = candidates(driver, surface)
+      # If no candidates, emit NIL with reason
+      if not cands:
+        lr = LinkResult(doc_id, start, end, surface, None, None, "nil-no-candidates")
+        results.append(lr)
+        doc_resolved.append(lr)
+        continue
+
+      # Single candidate -> resolved-unique
+      if len(cands) == 1:
+        cand = cands[0]
+        pred_type = cand["labels"][0] if cand.get("labels") else None
+        lr = LinkResult(doc_id, start, end, surface, cand["id"], pred_type, "resolved-unique")
+        results.append(lr)
+        doc_resolved.append(lr)
+        continue
+
+      # Otherwise, disambiguate
+      chosen, reason = disambiguate(driver, cands, ner_label, doc_resolved)
+      if chosen is None:
+        lr = LinkResult(doc_id, start, end, surface, None, None, reason)
+      else:
+        pred_type = chosen["labels"][0] if chosen.get("labels") else None
+        lr = LinkResult(doc_id, start, end, surface, chosen["id"], pred_type, reason)
+      results.append(lr)
+      doc_resolved.append(lr)
+
+    return results

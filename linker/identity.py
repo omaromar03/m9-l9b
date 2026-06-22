@@ -53,15 +53,15 @@ def merge_entity(label: str, name: str, extra_props: dict | None = None) -> tupl
     identifier list — do NOT pass property names as parameters, only
     property VALUES. The id MUST come through a parameter ($id).
     """
-    # TODO (Identity Mapping):
-    # 1. Compute the canonical id via canonical_id(label, name).
-    # 2. Build the Cypher string with two labels (`:<label>:Entity`),
-    #    the parameterized MERGE on `{id: $id}`, and a SET clause that
-    #    assigns `n.name = $name` plus one `n.<key> = $<key>` clause per
-    #    extra_props key.
-    # 3. Build the params dict including id, name, and every extra_props entry.
-    # 4. Return (cypher, params).
-    raise NotImplementedError(
-        "merge_entity is not yet implemented — see the Identity Discipline section "
-        "of the Reading and complete the TODO."
-    )
+    cid = canonical_id(label, name)
+    params = {"id": cid, "name": name}
+    extra_props = extra_props or {}
+    # Build SET clauses
+    set_clauses = ["n.name = $name"]
+    for k in extra_props.keys():
+      set_clauses.append(f"n.{k} = ${k}")
+      params[k] = extra_props[k]
+
+    set_clause = ", ".join(set_clauses)
+    cypher = f"MERGE (n:{label}:Entity {{id: $id}}) SET {set_clause}"
+    return cypher, params
